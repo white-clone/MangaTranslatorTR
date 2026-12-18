@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mangatranslator.tr.ui.BrowserScreen
 import com.mangatranslator.tr.ui.ChapterReaderScreen
 import com.mangatranslator.tr.ui.LibraryScreen
 import com.mangatranslator.tr.ui.MangaTranslatorScreen
@@ -70,12 +71,18 @@ private fun AppRoot(vm: MangaTranslatorViewModel) {
             }
         }
 
+        "browser" -> BrowserScreen(
+            viewModel = vm,
+            onBack = { screen = "translate" }
+        )
+
         else -> MangaTranslatorScreen(
             viewModel = vm,
             onOpenLibrary = {
                 vm.refreshLibrary()
                 screen = "library"
-            }
+            },
+            onOpenBrowser = { screen = "browser" }
         )
     }
 }

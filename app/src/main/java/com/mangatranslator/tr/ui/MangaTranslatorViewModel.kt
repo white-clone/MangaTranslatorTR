@@ -1,6 +1,7 @@
 package com.mangatranslator.tr.ui
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +32,9 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
     private val geminiClient = GeminiApiClient()
     private val onDeviceTranslator = OnDeviceTranslator()
     val libraryStore = LibraryStore(application)
+
+    /** Tarayıcıda en son açılan adres (ekrana dönünce kaldığı yerden açılır). */
+    var lastBrowserUrl: String = "https://www.google.com"
 
     private val _uiState = MutableStateFlow(
         AppUiState(settings = settingsStore.load())
@@ -199,7 +203,38 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    /** Aktif sayfayı önceki sayfaların bağlamıyla Claude API üzerinden Türkçeye çevirir. */
+    fun missingKeyMessage(settings: TranslationSettings = _uiState.value.settings): String? = when (settings.engine) {
+        TranslationEngine.CLAUDE ->
+            if (settings.claudeApiKey.isBlank()) "Çeviri için Ayarlar'dan Claude API anahtarınızı girin." else null
+        TranslationEngine.GEMINI ->
+            if (settings.geminiApiKey.isBlank()) "Çeviri için Ayarlar'dan Gemini API anahtarınızı girin." else null
+        TranslationEngine.ON_DEVICE -> null
+    }
+
+    fun engineLabel(settings: TranslationSettings = _uiState.value.settings): String = when (settings.engine) {
+        TranslationEngine.CLAUDE -> "Claude (${settings.model})"
+        TranslationEngine.GEMINI -> "Gemini (${settings.geminiModel})"
+        TranslationEngine.ON_DEVICE -> "Telefon içi çeviri"
+    }
+
+    /** Tek bir görseli seçili servisle çevirir (çeviri ekranı ve tarayıcı ortak kullanır). */
+    suspend fun translateBitmap(
+        bitmap: Bitmap,
+        previousSummaries: List<String>,
+        settings: TranslationSettings = _uiState.value.settings
+    ): PageTranslationResult = when (settings.engine) {
+        TranslationEngine.ON_DEVICE -> onDeviceTranslator.translateMangaPage(bitmap, settings)
+        TranslationEngine.CLAUDE -> {
+            val (b64, mime) = ImageProcessor.encodeForClaudeVision(bitmap)
+            claudeClient.translateMangaPage(b64, mime, settings, previousSummaries)
+        }
+        TranslationEngine.GEMINI -> {
+            val (b64, mime) = ImageProcessor.encodeForClaudeVision(bitmap)
+            geminiClient.translateMangaPage(b64, mime, settings, previousSummaries)
+        }
+    }
+
+    /** Aktif sayfayı önceki sayfaların bağlamıyla seçili servis üzerinden Türkçeye çevirir. */
     fun translateActivePage() {
         val state = _uiState.value
         val pageIndex = state.activePageIndex
@@ -208,22 +243,11 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
             return
         }
         val settings = state.settings
-        val missingKeyMessage = when (settings.engine) {
-            TranslationEngine.CLAUDE ->
-                if (settings.claudeApiKey.isBlank()) "Çeviri için Ayarlar'dan Claude API anahtarınızı girin." else null
-            TranslationEngine.GEMINI ->
-                if (settings.geminiApiKey.isBlank()) "Çeviri için Ayarlar'dan Gemini API anahtarınızı girin." else null
-            TranslationEngine.ON_DEVICE -> null
-        }
-        if (missingKeyMessage != null) {
-            _uiState.update { it.copy(errorMessage = missingKeyMessage) }
+        missingKeyMessage(settings)?.let { msg ->
+            _uiState.update { it.copy(errorMessage = msg) }
             return
         }
-        val engineLabel = when (settings.engine) {
-            TranslationEngine.CLAUDE -> "Claude (${settings.model})"
-            TranslationEngine.GEMINI -> "Gemini (${settings.geminiModel})"
-            TranslationEngine.ON_DEVICE -> "Telefon içi çeviri"
-        }
+        val engineLabel = engineLabel(settings)
 
         // Önceki çevrilmiş sayfaların özetlerini topla (karakter/hitap tutarlılığı için)
         val priorSummaries = state.pages
@@ -239,18 +263,7 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
                 )
             }
             try {
-                val result = when (settings.engine) {
-                    TranslationEngine.ON_DEVICE ->
-                        onDeviceTranslator.translateMangaPage(active.originalBitmap, settings)
-                    TranslationEngine.CLAUDE -> {
-                        val (b64, mime) = ImageProcessor.encodeForClaudeVision(active.originalBitmap)
-                        claudeClient.translateMangaPage(b64, mime, settings, priorSummaries)
-                    }
-                    TranslationEngine.GEMINI -> {
-                        val (b64, mime) = ImageProcessor.encodeForClaudeVision(active.originalBitmap)
-                        geminiClient.translateMangaPage(b64, mime, settings, priorSummaries)
-                    }
-                }
+                val result = translateBitmap(active.originalBitmap, priorSummaries, settings)
                 val rendered = ImageProcessor.renderTranslatedBitmap(active.originalBitmap, result.regions, settings.useComicFont)
 
                 _uiState.update { current ->

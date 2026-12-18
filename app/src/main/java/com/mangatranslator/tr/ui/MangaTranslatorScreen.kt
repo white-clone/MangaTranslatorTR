@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -78,7 +79,8 @@ import com.mangatranslator.tr.model.TranslationSettings
 @Composable
 fun MangaTranslatorScreen(
     viewModel: MangaTranslatorViewModel,
-    onOpenLibrary: () -> Unit = {}
+    onOpenLibrary: () -> Unit = {},
+    onOpenBrowser: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -113,6 +115,9 @@ fun MangaTranslatorScreen(
                         IconButton(onClick = { viewModel.removeActivePage() }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Sayfayı Kaldır")
                         }
+                    }
+                    IconButton(onClick = onOpenBrowser) {
+                        Icon(Icons.Default.Public, contentDescription = "Tarayıcı")
                     }
                     IconButton(onClick = onOpenLibrary) {
                         Icon(Icons.Default.CollectionsBookmark, contentDescription = "Kütüphane")
