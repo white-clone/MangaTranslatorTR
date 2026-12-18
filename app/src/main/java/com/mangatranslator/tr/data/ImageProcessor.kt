@@ -75,7 +75,7 @@ object ImageProcessor {
             if (reportedSize > MAX_IMAGE_BYTES) {
                 val mb = reportedSize / (1024.0 * 1024.0)
                 throw IllegalArgumentException(
-                    ""$fileName" dosyası %.2f MB. En fazla 5 MB boyutunda görsel yüklenebilir.".format(mb)
+                    "\"$fileName\" dosyası %.2f MB. En fazla 5 MB boyutunda görsel yüklenebilir.".format(mb)
                 )
             }
 
@@ -89,7 +89,7 @@ object ImageProcessor {
                     total += read
                     if (total > MAX_IMAGE_BYTES) {
                         throw IllegalArgumentException(
-                            ""$fileName" 5 MB sınırını aşıyor. Lütfen 5 MB veya daha küçük bir görsel seçin."
+                            "\"$fileName\" 5 MB sınırını aşıyor. Lütfen 5 MB veya daha küçük bir görsel seçin."
                         )
                     }
                     out.write(buffer, 0, read)
