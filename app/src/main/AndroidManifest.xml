@@ -12,6 +12,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MangaTranslatorTR">
 
+        <!-- Yazı okuma modelini uygulama kurulunca arka planda indir -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

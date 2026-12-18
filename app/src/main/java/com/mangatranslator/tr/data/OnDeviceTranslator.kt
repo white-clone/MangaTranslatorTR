@@ -51,7 +51,11 @@ class OnDeviceTranslator {
         val visionText = try {
             recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
         } catch (e: Exception) {
-            throw ApiException("Sayfadaki yazılar okunamadı: ${e.message ?: "bilinmeyen hata"}")
+            throw ApiException(
+                "Sayfadaki yazılar okunamadı. Yazı okuma modeli ilk kurulumda Google Play Hizmetleri üzerinden " +
+                    "indiriliyor olabilir; internet açıkken bir dakika bekleyip tekrar deneyin. " +
+                    "(${e.message ?: "bilinmeyen hata"})"
+            )
         }
 
         val w = bitmap.width.toFloat()
