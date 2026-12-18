@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -9,7 +9,7 @@ plugins {
 val appVersionName: String = (project.findProperty("appVersion") as String?)
     ?.removePrefix("v")
     ?.takeIf { it.isNotBlank() }
-    ?: "1.2.1"
+    ?: "1.3.0"
 
 // 1.2.3 -> 10203 : her yeni sürümün kodu bir öncekinden büyük olur
 val appVersionCode: Int = appVersionName.split(".").map { it.toIntOrNull() ?: 0 }
@@ -103,6 +103,9 @@ dependencies {
     // Telefon içi (anahtarsız) yazı okuma ve çeviri
     // Yazı okuma modeli APK'ya gömülmez; Google Play Hizmetleri üzerinden bir kez indirilir
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 

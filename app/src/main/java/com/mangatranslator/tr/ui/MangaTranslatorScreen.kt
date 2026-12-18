@@ -69,6 +69,7 @@ import com.mangatranslator.tr.BuildConfig
 import com.mangatranslator.tr.model.DEFAULT_GEMINI_MODEL
 import com.mangatranslator.tr.model.HonorificsMode
 import com.mangatranslator.tr.model.ReadingDirection
+import com.mangatranslator.tr.model.SourceLanguage
 import com.mangatranslator.tr.model.TranslationEngine
 import com.mangatranslator.tr.model.TranslationSettings
 
@@ -95,7 +96,7 @@ fun MangaTranslatorScreen(viewModel: MangaTranslatorViewModel) {
                     Column {
                         Text("Manga Çeviri TR", fontWeight = FontWeight.Bold)
                         Text(
-                            "${state.settings.engine.labelTr} • EN → TR • Maks. 5 MB",
+                            "${state.settings.engine.labelTr} • ${state.settings.sourceLanguage.labelTr} → Türkçe",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -438,6 +439,8 @@ private fun SettingsDialog(
     var model by remember { mutableStateOf(initial.model) }
     var geminiKey by remember { mutableStateOf(initial.geminiApiKey) }
     var geminiModel by remember { mutableStateOf(initial.geminiModel) }
+    var sourceLanguage by remember { mutableStateOf(initial.sourceLanguage) }
+    var useComicFont by remember { mutableStateOf(initial.useComicFont) }
     var direction by remember { mutableStateOf(initial.readingDirection) }
     var honorifics by remember { mutableStateOf(initial.honorificsMode) }
     var translateSfx by remember { mutableStateOf(initial.translateSfx) }
@@ -527,6 +530,36 @@ private fun SettingsDialog(
                     }
                 }
 
+                Text("Mangadaki Yazının Dili", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SourceLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = sourceLanguage == lang,
+                            onClick = { sourceLanguage = lang },
+                            label = { Text(lang.labelTr) }
+                        )
+                    }
+                }
+                if (engine == TranslationEngine.ON_DEVICE && sourceLanguage == SourceLanguage.AUTO) {
+                    Text(
+                        "Telefon içi çeviride \"Otomatik\" İngilizce olarak çalışır; dili elle seçin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Çizgi roman yazı tipi", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = useComicFont, onCheckedChange = { useComicFont = it })
+                }
+
                 Text("Okuma Yönü", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ReadingDirection.entries.forEach { d ->
@@ -587,6 +620,8 @@ private fun SettingsDialog(
                             model = model,
                             geminiApiKey = geminiKey.trim(),
                             geminiModel = geminiModel.trim().ifBlank { DEFAULT_GEMINI_MODEL },
+                            sourceLanguage = sourceLanguage,
+                            useComicFont = useComicFont,
                             readingDirection = direction,
                             honorificsMode = honorifics,
                             translateSfx = translateSfx,

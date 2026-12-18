@@ -34,6 +34,7 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     init {
+        ImageProcessor.loadFonts(application)
         // Açılışta GitHub'da yeni sürüm var mı bak
         viewModelScope.launch {
             val update = UpdateChecker.check()
@@ -170,7 +171,7 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
                         geminiClient.translateMangaPage(b64, mime, settings, priorSummaries)
                     }
                 }
-                val rendered = ImageProcessor.renderTranslatedBitmap(active.originalBitmap, result.regions)
+                val rendered = ImageProcessor.renderTranslatedBitmap(active.originalBitmap, result.regions, settings.useComicFont)
 
                 _uiState.update { current ->
                     val updatedPages = current.pages.mapIndexed { idx, item ->
@@ -238,7 +239,7 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
         val result = page.translationResult ?: return
 
         viewModelScope.launch {
-            val rendered = ImageProcessor.renderTranslatedBitmap(page.originalBitmap, result.regions)
+            val rendered = ImageProcessor.renderTranslatedBitmap(page.originalBitmap, result.regions, state.settings.useComicFont)
             _uiState.update { current ->
                 val updatedPages = current.pages.toMutableList()
                 if (idx in updatedPages.indices) {

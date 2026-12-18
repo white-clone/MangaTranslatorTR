@@ -56,6 +56,21 @@ object ImageProcessor {
 
     private val TURKISH_LOCALE = Locale("tr", "TR")
 
+    // Çizgi roman yazı tipleri (OFL lisanslı, Türkçe harfleri içerir)
+    @Volatile private var comicDialogueFont: Typeface? = null
+    @Volatile private var comicShoutFont: Typeface? = null
+
+    /** Uygulama açılırken bir kez çağrılır. */
+    fun loadFonts(context: Context) {
+        if (comicDialogueFont != null) return
+        comicDialogueFont = runCatching {
+            Typeface.createFromAsset(context.assets, "fonts/PatrickHand-Regular.ttf")
+        }.getOrNull()
+        comicShoutFont = runCatching {
+            Typeface.createFromAsset(context.assets, "fonts/Bangers-Regular.ttf")
+        }.getOrNull()
+    }
+
     suspend fun loadAndValidateImage(context: Context, uri: Uri): LoadedImage =
         withContext(Dispatchers.IO) {
             var fileName = "manga_sayfa.png"
@@ -131,7 +146,8 @@ object ImageProcessor {
 
     suspend fun renderTranslatedBitmap(
         source: Bitmap,
-        regions: List<TextRegion>
+        regions: List<TextRegion>,
+        useComicFont: Boolean = true
     ): Bitmap = withContext(Dispatchers.Default) {
         val output = source.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(output)
@@ -164,7 +180,7 @@ object ImageProcessor {
             val cornerRadius = min(cleanRect.width(), cleanRect.height()) * 0.20f
             canvas.drawRoundRect(cleanRect, cornerRadius, cornerRadius, cleanPaint)
 
-            drawFittedTurkishText(canvas, cleanRect, region, bgColor)
+            drawFittedTurkishText(canvas, cleanRect, region, bgColor, useComicFont)
         }
 
         output
@@ -309,7 +325,8 @@ object ImageProcessor {
         canvas: Canvas,
         rect: RectF,
         region: TextRegion,
-        bgColor: Int
+        bgColor: Int,
+        useComicFont: Boolean
     ) {
         val padX = max(4f, rect.width() * 0.08f)
         val padY = max(4f, rect.height() * 0.08f)
@@ -340,7 +357,16 @@ object ImageProcessor {
 
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
-            typeface = Typeface.create(Typeface.SANS_SERIF, style)
+            val isLoud = region.regionType in setOf("shout", "sfx")
+            val comicBase = if (useComicFont) {
+                if (isLoud) comicShoutFont ?: comicDialogueFont else comicDialogueFont
+            } else null
+            typeface = if (comicBase != null) {
+                // Bangers zaten kalın; konuşma yazı tipinde kalın/italik Android tarafından üretilir
+                Typeface.create(comicBase, if (isLoud) Typeface.NORMAL else style)
+            } else {
+                Typeface.create(Typeface.SANS_SERIF, style)
+            }
         }
 
         var low = 10f

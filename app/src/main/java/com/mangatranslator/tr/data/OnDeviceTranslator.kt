@@ -4,12 +4,18 @@ import android.graphics.Bitmap
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.mangatranslator.tr.model.PageTranslationResult
 import com.mangatranslator.tr.model.ReadingDirection
+import com.mangatranslator.tr.model.SourceLanguage
 import com.mangatranslator.tr.model.TextRegion
 import com.mangatranslator.tr.model.TranslationSettings
 import kotlinx.coroutines.tasks.await
@@ -18,19 +24,37 @@ import java.util.Locale
 /**
  * Anahtarsız, ücretsiz çeviri: yazıyı telefonda okur (Google ML Kit)
  * ve telefonun çevrimdışı İngilizce -> Türkçe modeliyle çevirir.
- * İlk kullanımda ~30 MB'lık dil paketi bir kez indirilir.
+ * İlk kullanımda her dil için ~30 MB'lık dil paketi bir kez indirilir.
  * Kalitesi Claude/Gemini'den düşüktür (kelime kelime çeviri).
  */
 class OnDeviceTranslator {
 
-    private val recognizer by lazy {
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val recognizers = mutableMapOf<SourceLanguage, TextRecognizer>()
+    private val translators = mutableMapOf<SourceLanguage, Translator>()
+
+    /** "Otomatik" telefonda desteklenmez; İngilizce kabul edilir. */
+    private fun effectiveLanguage(lang: SourceLanguage): SourceLanguage =
+        if (lang == SourceLanguage.AUTO) SourceLanguage.EN else lang
+
+    private fun recognizerFor(lang: SourceLanguage): TextRecognizer = recognizers.getOrPut(lang) {
+        when (lang) {
+            SourceLanguage.JA -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
+            SourceLanguage.KO -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
+            SourceLanguage.ZH -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+            else -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }
     }
 
-    private val translator by lazy {
+    private fun translatorFor(lang: SourceLanguage): Translator = translators.getOrPut(lang) {
+        val source = when (lang) {
+            SourceLanguage.JA -> TranslateLanguage.JAPANESE
+            SourceLanguage.KO -> TranslateLanguage.KOREAN
+            SourceLanguage.ZH -> TranslateLanguage.CHINESE
+            else -> TranslateLanguage.ENGLISH
+        }
         Translation.getClient(
             TranslatorOptions.Builder()
-                .setSourceLanguage(TranslateLanguage.ENGLISH)
+                .setSourceLanguage(source)
                 .setTargetLanguage(TranslateLanguage.TURKISH)
                 .build()
         )
@@ -40,6 +64,10 @@ class OnDeviceTranslator {
         bitmap: Bitmap,
         settings: TranslationSettings
     ): PageTranslationResult {
+        val lang = effectiveLanguage(settings.sourceLanguage)
+        val translator = translatorFor(lang)
+        val recognizer = recognizerFor(lang)
+        val isCjk = lang != SourceLanguage.EN
         try {
             translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
         } catch (e: Exception) {
@@ -65,9 +93,9 @@ class OnDeviceTranslator {
 
         val blocks = visionText.textBlocks.mapNotNull { block ->
             val box = block.boundingBox ?: return@mapNotNull null
-            val text = block.lines.joinToString(" ") { it.text }.replace(Regex("\\s+"), " ").trim()
+            val text = block.lines.joinToString(if (isCjk) "" else " ") { it.text }.replace(Regex("\\s+"), " ").trim()
             // Harf içermeyen veya çok kısa parçaları atla (gürültü)
-            if (text.count { it.isLetter() } < 2) return@mapNotNull null
+            if (text.count { it.isLetter() } < (if (isCjk) 1 else 2)) return@mapNotNull null
             Block(text, box.top, box.left, box.bottom, box.right)
         }
 
@@ -80,7 +108,7 @@ class OnDeviceTranslator {
 
         val regions = sorted.mapIndexed { idx, b ->
             val translated = try {
-                translator.translate(toSentenceCase(b.text)).await()
+                translator.translate(if (isCjk) b.text else toSentenceCase(b.text)).await()
             } catch (e: Exception) {
                 throw ApiException("Telefon içi çeviri başarısız oldu: ${e.message ?: "bilinmeyen hata"}")
             }

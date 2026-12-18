@@ -19,6 +19,15 @@ enum class TranslationEngine(val code: String, val labelTr: String) {
     ON_DEVICE("ondevice", "Telefon")
 }
 
+/** Mangadaki yazının dili. */
+enum class SourceLanguage(val code: String, val labelTr: String, val nameInPrompt: String) {
+    AUTO("auto", "Otomatik", "sayfadaki dil (İngilizce, Japonca, Korece veya Çince)"),
+    EN("en", "İngilizce", "İngilizce"),
+    JA("ja", "Japonca", "Japonca"),
+    KO("ko", "Korece", "Korece"),
+    ZH("zh", "Çince", "Çince")
+}
+
 enum class ReadingDirection(val code: String, val labelTr: String) {
     RTL("rtl", "Sağdan Sola (Manga)"),
     LTR("ltr", "Soldan Sağa (Webtoon)")
@@ -64,6 +73,8 @@ data class TranslationSettings(
     val model: String = DEFAULT_CLAUDE_MODEL,
     val geminiApiKey: String = "",
     val geminiModel: String = DEFAULT_GEMINI_MODEL,
+    val sourceLanguage: SourceLanguage = SourceLanguage.EN,
+    val useComicFont: Boolean = true,
     val readingDirection: ReadingDirection = ReadingDirection.RTL,
     val honorificsMode: HonorificsMode = HonorificsMode.PRESERVE,
     val translateSfx: Boolean = true,

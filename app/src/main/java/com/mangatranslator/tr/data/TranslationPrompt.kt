@@ -3,6 +3,7 @@ package com.mangatranslator.tr.data
 import com.mangatranslator.tr.model.HonorificsMode
 import com.mangatranslator.tr.model.PageTranslationResult
 import com.mangatranslator.tr.model.ReadingDirection
+import com.mangatranslator.tr.model.SourceLanguage
 import com.mangatranslator.tr.model.TextRegion
 import com.mangatranslator.tr.model.TranslationSettings
 import kotlinx.serialization.json.Json
@@ -36,7 +37,7 @@ object TranslationPrompt {
         }
 
         val honorificRule = if (settings.honorificsMode == HonorificsMode.PRESERVE) {
-            "Onur ekleri: -san, -kun, -chan, -sama, -sensei, -senpai eklerini orijinal İngilizce metinde geçiyorsa koru."
+            "Onur ekleri: -san, -kun, -chan, -sama, -sensei, -senpai eklerini orijinal metinde geçiyorsa koru."
         } else {
             "Onur ekleri: Japonca onur eklerini doğal Türkçe karşılıklarına uyarla (abi, abla, usta, hocam, efendim)."
         }
@@ -47,8 +48,12 @@ object TranslationPrompt {
             "Ses efektleri (SFX): Arka plan ses efektlerini atla; yalnızca konuşma, düşünce, anlatım ve önemli tabelaları çevir."
         }
 
+        val src = settings.sourceLanguage.nameInPrompt
+        val verticalNote = if (settings.sourceLanguage == SourceLanguage.EN) "" else
+            "\n8. Dikey yazılmış (yukarıdan aşağı) metinleri de eksiksiz oku; her balonu tek bölge olarak ver."
+
         val base = """
-Sen profesyonel bir manga çevirmeni ve editörüsün. Görevin verilen manga sayfasındaki tüm İngilizce metinleri tespit edip doğal, akıcı, konuşma diline uygun Türkçeye çevirmektir.
+Sen profesyonel bir manga çevirmeni ve editörüsün. Görevin verilen manga sayfasındaki tüm metinleri (kaynak dil: ${src}) tespit edip doğal, akıcı, konuşma diline uygun Türkçeye çevirmektir.
 
 ### ÇEVİRİ KURALLARI
 1. Doğal Türkçe: Birebir çeviri kokan ifadelerden kaçın; sahnedeki duyguya uygun gerçek Türkçe konuşma dili kullan.
@@ -57,7 +62,7 @@ Sen profesyonel bir manga çevirmeni ve editörüsün. Görevin verilen manga sa
 4. $directionRule
 5. $honorificRule
 6. $sfxRule
-7. Koordinat Hassasiyeti: Her metin bölgesi için bbox değerini [ymin, xmin, ymax, xmax] olarak 0-1000 arası tam sayı ver (görselin yüksekliğine ve genişliğine göre oransal). Kutu balon çizgisini kesmeden yalnızca içindeki metin alanını kapsamalıdır.
+7. Koordinat Hassasiyeti: Her metin bölgesi için bbox değerini [ymin, xmin, ymax, xmax] olarak 0-1000 arası tam sayı ver (görselin yüksekliğine ve genişliğine göre oransal). Kutu balon çizgisini kesmeden yalnızca içindeki metin alanını kapsamalıdır.$verticalNote
 
 ### ÇIKTI ŞEMASI (YALNIZCA GEÇERLİ JSON DÖNDÜR, BAŞKA AÇIKLAMA YAZMA)
 {
@@ -67,7 +72,7 @@ Sen profesyonel bir manga çevirmeni ve editörüsün. Görevin verilen manga sa
       "order": 1,
       "region_type": "speech | thought | narration | shout | whisper | sfx | sign",
       "bbox": [ymin, xmin, ymax, xmax],
-      "original_en": "Orijinal İngilizce metin",
+      "original_en": "Orijinal metin (kaynak dilde)",
       "translated_tr": "Doğal Türkçe çeviri",
       "speaker_hint": "Konuşan kişi ipucu",
       "font_style": "normal | bold | italic"
@@ -86,7 +91,7 @@ Sayfada hiç metin yoksa regions listesini boş [] döndür.
 
     fun buildUserText(previousSummaries: List<String>): String = buildString {
         append(
-            "Bu manga sayfasındaki tüm İngilizce metin bölgelerini tespit et ve doğal, akıcı Türkçeye çevir. " +
+            "Bu manga sayfasındaki tüm metin bölgelerini tespit et ve doğal, akıcı Türkçeye çevir. " +
                 "Yalnızca istenen JSON şemasını döndür."
         )
         if (previousSummaries.isNotEmpty()) {

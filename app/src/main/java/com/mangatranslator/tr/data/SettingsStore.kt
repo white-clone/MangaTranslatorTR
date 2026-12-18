@@ -8,6 +8,7 @@ import com.mangatranslator.tr.model.DEFAULT_CLAUDE_MODEL
 import com.mangatranslator.tr.model.DEFAULT_GEMINI_MODEL
 import com.mangatranslator.tr.model.HonorificsMode
 import com.mangatranslator.tr.model.ReadingDirection
+import com.mangatranslator.tr.model.SourceLanguage
 import com.mangatranslator.tr.model.TranslationEngine
 import com.mangatranslator.tr.model.TranslationSettings
 
@@ -39,7 +40,10 @@ class SettingsStore(context: Context) {
         val dirCode = prefs.getString("reading_direction", ReadingDirection.RTL.code)
         val honCode = prefs.getString("honorifics_mode", HonorificsMode.PRESERVE.code)
         val engineCode = prefs.getString("engine", TranslationEngine.GEMINI.code)
+        val srcCode = prefs.getString("source_language", SourceLanguage.EN.code)
         return TranslationSettings(
+            sourceLanguage = SourceLanguage.entries.firstOrNull { it.code == srcCode } ?: SourceLanguage.EN,
+            useComicFont = prefs.getBoolean("comic_font", true),
             engine = TranslationEngine.entries.firstOrNull { it.code == engineCode }
                 ?: TranslationEngine.GEMINI,
             claudeApiKey = prefs.getString("api_key", "") ?: "",
@@ -60,6 +64,8 @@ class SettingsStore(context: Context) {
     fun save(settings: TranslationSettings) {
         prefs.edit()
             .putString("engine", settings.engine.code)
+            .putString("source_language", settings.sourceLanguage.code)
+            .putBoolean("comic_font", settings.useComicFont)
             .putString("api_key", settings.claudeApiKey.trim())
             .putString("model", settings.model)
             .putString("gemini_api_key", settings.geminiApiKey.trim())
