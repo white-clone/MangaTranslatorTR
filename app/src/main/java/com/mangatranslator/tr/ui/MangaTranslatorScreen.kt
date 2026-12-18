@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
@@ -75,10 +76,15 @@ import com.mangatranslator.tr.model.TranslationSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MangaTranslatorScreen(viewModel: MangaTranslatorViewModel) {
+fun MangaTranslatorScreen(
+    viewModel: MangaTranslatorViewModel,
+    onOpenLibrary: () -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    val hasTranslatedPage = state.pages.any { it.translatedBitmap != null }
 
     // Çoklu görsel seçici (her biri maksimum 5 MB olarak doğrulanır)
     val multiPhotoPicker = rememberLauncherForActivityResult(
@@ -107,6 +113,9 @@ fun MangaTranslatorScreen(viewModel: MangaTranslatorViewModel) {
                         IconButton(onClick = { viewModel.removeActivePage() }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Sayfayı Kaldır")
                         }
+                    }
+                    IconButton(onClick = onOpenLibrary) {
+                        Icon(Icons.Default.CollectionsBookmark, contentDescription = "Kütüphane")
                     }
                     IconButton(onClick = { showSettingsDialog = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "Ayarlar")
@@ -181,6 +190,18 @@ fun MangaTranslatorScreen(viewModel: MangaTranslatorViewModel) {
                 }
             }
 
+            if (hasTranslatedPage) {
+                OutlinedButton(
+                    onClick = { showSaveDialog = true },
+                    enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.CollectionsBookmark, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Çevrilen Sayfaları Kütüphaneye Kaydet")
+                }
+            }
+
             // Hata ve Durum Kartları
             state.errorMessage?.let { err ->
                 Card(
@@ -232,7 +253,7 @@ fun MangaTranslatorScreen(viewModel: MangaTranslatorViewModel) {
                         FilterChip(
                             selected = !state.showTranslatedPreview,
                             onClick = { viewModel.togglePreviewMode(false) },
-                            label = { Text("Orijinal (EN)") }
+                            label = { Text("Orijinal") }
                         )
                     }
                 }
@@ -392,6 +413,43 @@ fun MangaTranslatorScreen(viewModel: MangaTranslatorViewModel) {
             onSave = { updated ->
                 viewModel.updateSettings(updated)
                 showSettingsDialog = false
+            }
+        )
+    }
+
+    if (showSaveDialog) {
+        var title by remember {
+            mutableStateOf(
+                state.pages.firstOrNull()?.fileName?.substringBeforeLast(".").orEmpty().ifBlank { "Yeni bölüm" }
+            )
+        }
+        val translatedCount = state.pages.count { it.translatedBitmap != null }
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { Text("Kütüphaneye Kaydet") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "$translatedCount çevrilmiş sayfa bir bölüm olarak kaydedilecek.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Bölüm adı") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.saveToLibrary(title)
+                    showSaveDialog = false
+                }) { Text("Kaydet") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) { Text("İptal") }
             }
         )
     }

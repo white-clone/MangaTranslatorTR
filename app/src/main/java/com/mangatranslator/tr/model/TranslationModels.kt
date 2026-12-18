@@ -82,6 +82,26 @@ data class TranslationSettings(
     val glossaryText: String = ""
 )
 
+/** Kütüphanede saklanan tek sayfa. Görseller bölüm klasöründe dosya olarak durur. */
+@Serializable
+data class LibraryPageEntry(
+    val fileName: String,
+    val originalFile: String,
+    val translatedFile: String,
+    val summary: String = "",
+    val modelUsed: String = "",
+    val regions: List<TextRegion> = emptyList()
+)
+
+/** Kütüphanede saklanan bölüm (bir veya daha fazla çevrilmiş sayfa). */
+@Serializable
+data class LibraryChapter(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val pages: List<LibraryPageEntry> = emptyList()
+)
+
 /** GitHub'da bulunan daha yeni sürüm bilgisi. */
 data class UpdateInfo(
     val versionName: String,
@@ -98,7 +118,8 @@ data class AppUiState(
     val isSaving: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
-    val availableUpdate: UpdateInfo? = null
+    val availableUpdate: UpdateInfo? = null,
+    val libraryChapters: List<LibraryChapter> = emptyList()
 ) {
     val activePage: MangaPageItem?
         get() = pages.getOrNull(activePageIndex)

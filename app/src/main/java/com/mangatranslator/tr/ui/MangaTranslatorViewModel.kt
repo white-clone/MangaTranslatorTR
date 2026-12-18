@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.mangatranslator.tr.data.ClaudeApiClient
 import com.mangatranslator.tr.data.GeminiApiClient
 import com.mangatranslator.tr.data.ImageProcessor
+import com.mangatranslator.tr.data.LibraryStore
+import com.mangatranslator.tr.model.LibraryChapter
+import com.mangatranslator.tr.model.PageTranslationResult
 import com.mangatranslator.tr.data.OnDeviceTranslator
 import com.mangatranslator.tr.data.SettingsStore
 import com.mangatranslator.tr.data.UpdateChecker
@@ -27,6 +30,7 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
     private val claudeClient = ClaudeApiClient()
     private val geminiClient = GeminiApiClient()
     private val onDeviceTranslator = OnDeviceTranslator()
+    val libraryStore = LibraryStore(application)
 
     private val _uiState = MutableStateFlow(
         AppUiState(settings = settingsStore.load())
@@ -35,6 +39,7 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
 
     init {
         ImageProcessor.loadFonts(application)
+        refreshLibrary()
         // Açılışta GitHub'da yeni sürüm var mı bak
         viewModelScope.launch {
             val update = UpdateChecker.check()
@@ -46,6 +51,81 @@ class MangaTranslatorViewModel(application: Application) : AndroidViewModel(appl
 
     fun dismissUpdate() {
         _uiState.update { it.copy(availableUpdate = null) }
+    }
+
+    // ---------------- Kütüphane ----------------
+
+    fun refreshLibrary() {
+        viewModelScope.launch {
+            val chapters = runCatching { libraryStore.list() }.getOrDefault(emptyList())
+            _uiState.update { it.copy(libraryChapters = chapters) }
+        }
+    }
+
+    /** Ekrandaki çevrilmiş sayfaları kütüphaneye bölüm olarak kaydeder. */
+    fun saveToLibrary(title: String) {
+        val pages = _uiState.value.pages
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = "Kütüphaneye kaydediliyor...") }
+            try {
+                val chapter = libraryStore.save(title, pages)
+                val chapters = libraryStore.list()
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        libraryChapters = chapters,
+                        statusMessage = "\"${chapter.title}\" kütüphaneye kaydedildi (${chapter.pages.size} sayfa)."
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSaving = false, statusMessage = null, errorMessage = e.message ?: "Kütüphaneye kaydedilemedi.")
+                }
+            }
+        }
+    }
+
+    fun deleteChapter(id: String) {
+        viewModelScope.launch {
+            libraryStore.delete(id)
+            val chapters = libraryStore.list()
+            _uiState.update { it.copy(libraryChapters = chapters) }
+        }
+    }
+
+    /** Kütüphanedeki bölümü düzenlemek için çeviri ekranına geri yükler. */
+    fun openChapterForEditing(chapter: LibraryChapter, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val items = chapter.pages.mapNotNull { entry ->
+                val original = libraryStore.loadBitmap(chapter.id, entry.originalFile, maxWidth = 4096)
+                    ?: return@mapNotNull null
+                val translated = libraryStore.loadBitmap(chapter.id, entry.translatedFile, maxWidth = 4096)
+                MangaPageItem(
+                    id = UUID.randomUUID().toString(),
+                    fileName = entry.fileName,
+                    sizeBytes = 0L,
+                    originalBitmap = original,
+                    translatedBitmap = translated,
+                    translationResult = PageTranslationResult(
+                        pageSummaryTr = entry.summary,
+                        regions = entry.regions,
+                        inputTokens = 0,
+                        outputTokens = 0,
+                        modelUsed = entry.modelUsed
+                    )
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    pages = items,
+                    activePageIndex = 0,
+                    showTranslatedPreview = true,
+                    errorMessage = null,
+                    statusMessage = "\"${chapter.title}\" düzenleme için açıldı. Değişiklikten sonra yeniden kaydedebilirsiniz."
+                )
+            }
+            onDone()
+        }
     }
 
     fun updateSettings(newSettings: TranslationSettings) {
