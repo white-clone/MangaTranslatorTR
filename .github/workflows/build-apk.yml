@@ -75,6 +75,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Etiketin açıklamasını (sürüm notunu) da indir; yoksa kod notu görünür
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           gh release create "${GITHUB_REF_NAME}" dist/*.apk \
             --title "Manga Çeviri TR ${GITHUB_REF_NAME}" \
             --notes-from-tag \

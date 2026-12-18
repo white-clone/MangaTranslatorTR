@@ -9,7 +9,7 @@
 val appVersionName: String = (project.findProperty("appVersion") as String?)
     ?.removePrefix("v")
     ?.takeIf { it.isNotBlank() }
-    ?: "1.4.0"
+    ?: "1.4.1"
 
 // 1.2.3 -> 10203 : her yeni sürümün kodu bir öncekinden büyük olur
 val appVersionCode: Int = appVersionName.split(".").map { it.toIntOrNull() ?: 0 }
